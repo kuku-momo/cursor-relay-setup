@@ -1,0 +1,111 @@
+<!doctype html><html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cursor 接中转站：Override OpenAI Base URL 配置与报错排查</title>
+<meta name="description" content="Cursor 怎么用 API 中转站：Override OpenAI Base URL 怎么填、模型名怎么加、CORS 与 404 怎么排、什么时候该关掉自带补全。">
+<meta name="keywords" content="cursor 中转站,cursor 用 api,cursor base url,cursor 配置中转,cursor 报错 404,cursor 接 api key">
+<link rel="canonical" href="https://kuku-momo.github.io/cursor-relay-setup/">
+<link rel="alternate" hreflang="zh-CN" href="https://kuku-momo.github.io/cursor-relay-setup/"><link rel="alternate" hreflang="x-default" href="https://kuku-momo.github.io/cursor-relay-setup/">
+<meta property="og:type" content="article"><meta property="og:title" content="Cursor 接中转站：Override OpenAI Base URL 配置与报错排查">
+<meta property="og:description" content="Cursor 怎么用 API 中转站：Override OpenAI Base URL 怎么填、模型名怎么加、CORS 与 404 怎么排、什么时候该关掉自带补全。"><meta property="og:url" content="https://kuku-momo.github.io/cursor-relay-setup/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%231f6feb'/><text x='50' y='68' font-size='52' text-anchor='middle' fill='white' font-family='sans-serif'>T</text></svg>">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Cursor 接中转站：Base URL 配置与排查","description":"Cursor 怎么用 API 中转站：Override OpenAI Base URL 怎么填、模型名怎么加、CORS 与 404 怎么排、什么时候该关掉自带补全。","inLanguage":"zh-CN","mainEntityOfPage":"https://kuku-momo.github.io/cursor-relay-setup/","author":{"@type":"Organization","name":"TTapi"},"publisher":{"@context":"https://schema.org","@type":"Organization","name":"TTapi","url":"https://www.tt2066.top"},"datePublished":"2026-12-12","dateModified":"2026-12-12"}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"TTapi","item":"https://kuku-momo.github.io/"},{"@type":"ListItem","position":2,"name":"Cursor 接中转站","item":"https://kuku-momo.github.io/cursor-relay-setup/"}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"base_url 要不要带 /v1","acceptedAnswer":{"@type":"Answer","text":"OpenAI 兼容的客户端要带 /v1，Anthropic 协议的不带。填错会稳定 404。"}},{"@type":"Question","name":"提示词会被改写吗","acceptedAnswer":{"@type":"Answer","text":"不会。提示词原样透传上游，不过审、不改写、不塞回官方口径。"}}]}</script>
+<style>:root{--ink:#15202b;--mut:#5a6b7d;--line:#e2e8f0;--bg:#f7f9fc;--acc:#1f6feb}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.78 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+.wrap{max-width:840px;margin:0 auto;padding:0 22px 80px}
+header{background:#fff;border-bottom:1px solid var(--line);margin-bottom:28px}
+header .in{max-width:840px;margin:0 auto;padding:14px 22px;display:flex;gap:18px;align-items:center;font-size:14px}
+header a{color:var(--mut);text-decoration:none}header a:hover{color:var(--acc)}
+header .brand{font-weight:700;color:var(--ink);margin-right:auto}
+h1{font-size:30px;line-height:1.35;margin:26px 0 10px}
+h2{font-size:20px;margin:34px 0 10px;padding-top:16px;border-top:1px solid var(--line)}
+h3{font-size:16.5px;margin:22px 0 6px}
+p,li{color:#2b3a4a}li{margin:5px 0}ul,ol{margin:10px 0 10px 22px}
+.lead{font-size:17px;color:var(--mut);margin-bottom:22px}
+code{background:#eef2f7;border:1px solid #dde5ee;border-radius:5px;padding:1px 6px;font-size:14px}
+pre{background:#0f172a;color:#dbe6f5;padding:14px 16px;border-radius:9px;overflow:auto;font:13.5px/1.65 ui-monospace,Consolas,monospace}
+pre code{background:none;border:0;color:inherit;padding:0}
+table{border-collapse:collapse;width:100%;margin:14px 0;font-size:14.5px;background:#fff}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:#eef3f9;font-weight:600}
+.cta{display:block;background:var(--acc);color:#fff;text-decoration:none;text-align:center;padding:13px;border-radius:10px;font-weight:600;margin:26px 0}
+.note{background:#fff;border:1px solid var(--line);border-left:3px solid var(--acc);border-radius:0 8px 8px 0;padding:12px 16px;margin:18px 0;font-size:15px}
+.related{background:#fff;border:1px solid var(--line);border-radius:10px;padding:16px 20px;margin:30px 0}
+.related h2{border:0;margin:0 0 8px;padding:0;font-size:16px}
+.related ul{margin:6px 0 0 20px}
+.tags{font-size:13.5px;color:var(--mut);margin-top:26px;line-height:2}
+footer{border-top:1px solid var(--line);margin-top:40px;padding-top:18px;font-size:13.5px;color:var(--mut)}
+a{color:var(--acc)}
+@media(max-width:640px){h1{font-size:24px}h2{font-size:18px}}</style></head><body>
+<header><div class="in"><a class="brand" href="https://kuku-momo.github.io/">TTapi 文档</a>
+<a href="https://ai.tt2066.top" rel="noopener">中转站</a><a href="https://kuku-momo.github.io/pojia-rates/">倍率表</a><a href="https://kuku-momo.github.io/relay-quickstart/">接入</a></div></header>
+<div class="wrap"><article>
+<h1>Cursor 接中转站：Base URL 配置与排查</h1>
+
+<p class="lead">Cursor 的模型设置里可以填自定义端点，填对就能用中转站的模型跑对话。但它只认 OpenAI 兼容协议，路径和模型名两处错了都会 404，下面按顺序写。</p>
+
+<h2>配置在哪</h2>
+<ol>
+<li>打开 Cursor → 设置（<code>Ctrl + ,</code>）</li>
+<li>进 <strong>Models</strong></li>
+<li>找到 <strong>OpenAI API Key</strong>，填中转站的 Key</li>
+<li>展开 <strong>Override OpenAI Base URL</strong>，填 <code>https://ai.tt2066.top/v1</code></li>
+<li>在模型列表里手动加模型名</li>
+</ol>
+<div class="note">第 4 步必须带 <code>/v1</code>。Cursor 不会帮你补，少了就是 404，而且它会把 404 显示成「模型不可用」，容易误判成模型没上架。</div>
+
+<h2>模型名</h2>
+<p>Cursor 的内置模型名不一定和中转站的分组对得上，要自己加。点 Models 里的 <strong>+ Add model</strong>，填后台模型列表里真实存在的名字，例如 <code>claude-sonnet-4-5</code>、<code>gpt-6.3-astra</code>。</p>
+<p>名字必须一模一样。写错一个字符报的是 400 <code>model not found</code>，不是 404。</p>
+
+<h2>先在外面验证</h2>
+<p>别在 Cursor 里调试试错，它把网络错误包得很难读。先 curl：</p>
+<pre><code>curl https://ai.tt2066.top/v1/chat/completions \
+  -H "Authorization: Bearer $KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"model":"claude-sonnet-4-5","messages":[{"role":"user","content":"ping"}]}'</code></pre>
+<p>返回 200 再进客户端。外面不通，里面一定不通。</p>
+
+<h2>报错对照</h2>
+<table>
+<tr><th>现象</th><th>原因</th><th>处理</th></tr>
+<tr><td>模型全部不可用</td><td>Base URL 少了 <code>/v1</code></td><td>补上</td></tr>
+<tr><td>401</td><td>Key 复制带空格，或被 Cursor 的代理改写</td><td>重新粘贴，检查有没有多余字符</td></tr>
+<tr><td>400 model not found</td><td>模型名不在分组里</td><td>用后台真实模型名，或换分组</td></tr>
+<tr><td>请求发出但没响应</td><td>Cursor 的流式解析对非标准 SSE 敏感</td><td>先用非流式确认链路</td></tr>
+<tr><td>偶发 429</td><td>并发打满，尤其在 Agent 模式</td><td>换不降智/极速分组</td></tr>
+</table>
+
+<h2>什么时候别用中转</h2>
+<ul>
+<li>只用 Tab 补全：Cursor 的补全走它自己的服务，不走你填的 Key，接中转对补全没影响</li>
+<li>要极低延迟：补全和 Composer 的高频请求经过一跳会慢，用专线分组</li>
+</ul>
+
+<h2>分组建议</h2>
+<p>Cursor 一次操作会连发多条请求，容易撞限流。跑量用 0.18–0.25 的不降智/极速段，别用 0.13 的混池特惠。倍率编号见 <a href="https://kuku-momo.github.io/pojia-rates/">倍率总表</a>。</p>
+
+<h2>常见问题</h2>
+<h3>能同时挂官方 Key 吗</h3>
+<p>不能同时，Override 会覆盖官方端点。要切回官方就清空 Base URL。</p>
+<h3>Agent 模式能用吗</h3>
+<p>能，但它并发高，建议单独建一个 Key 只给 Cursor 用，出问题好定位。</p>
+<h3>提示词会被改吗</h3>
+<p>不会，提示词原样透传上游。</p>
+
+<p><a class="cta" href="https://ai.tt2066.top" rel="noopener">打开中转站 · 注册即开通</a></p>
+<div class="tags">#cursor 中转站 #cursor 用 api #cursor base url #cursor 配置中转 #cursor 报错 404 #cursor 接 api key</div>
+</article>
+<div class="related"><h2>相关页面</h2><ul>
+<li><a href="https://kuku-momo.github.io/relay-quickstart/">API 中转站怎么接入（通用）</a></li>
+<li><a href="https://kuku-momo.github.io/relay-billing-guide/">中转站怎么计费</a></li>
+<li><a href="https://kuku-momo.github.io/pojia-rates/">分组倍率总表（43 组）</a></li>
+<li><a href="https://kuku-momo.github.io/ttapi/">破甲中转站总览</a></li>
+<li><a href="https://kuku-momo.github.io/pojia-models/">无审 / 满血 / 专线三条线</a></li>
+<li><a href="https://kuku-momo.github.io/gemini-relay-cn/">Gemini 中转站</a></li>
+</ul></div>
+<footer><p>官网 <a href="https://www.tt2066.top" rel="noopener">tt2066.top</a> · 模型站 <a href="https://ai.tt2066.top" rel="noopener">ai.tt2066.top</a> · 更新于 2026-12-12</p>
+<p>TG 通知 <a href="https://t.me/jisou52" rel="noopener">@jisou52</a> · 群组 <a href="https://t.me/ttpojia" rel="noopener">@ttpojia</a></p></footer>
+</div></body></html>
